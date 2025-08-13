@@ -1,0 +1,16 @@
+{
+  "name": "book-my-show-data-scraping",
+  "version": "1.0.0",
+  "description": "A Node Script to Scrap Data From Book My Show",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "author": "AR Mishra",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^5.1.0",
+    "jq2cheerio": "^0.0.4",
+    "puppeteer": "^20.9.0"
+  }
+}
