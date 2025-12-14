@@ -1,36 +1,64 @@
 const puppeteer = require("puppeteer");
 const fs = require("fs");
 const path = require("path");
-// const $ = require("cheerio");
+const jsdom = require("jsdom");
+
+const player = require("play-sound")((opts = {}));
+const nodemailer = require("nodemailer");
+
+const dotenv = require("dotenv");
+const cron = require("cron").CronJob;
+dotenv.config({
+  path: "./.env",
+});
 
 const baseURL = "https://www.in.bookmyshow.com";
 
 const movieURL =
-  "/movies/bhubaneswar/coolie-the-powerhouse/buytickets/ET00452035/20250815";
+  "/movies/bhubaneswar/dhurandhar/buytickets/ET00452447/20251206";
 
-// const inputURL = `${baseURL}${movieURL}`;
-const inputURL = `https://in.bookmyshow.com/movies/bhubaneswar/coolie-the-powerhouse/buytickets/ET00452035/20250815`;
+// const inputURL = `https://in.bookmyshow.com/movies/bhubaneswar/tere-ishk-mein/buytickets/ET00362760/20251204`;
+const inputURL = `https://in.bookmyshow.com/movies/bhubaneswar/dhurandhar/buytickets/ET00452447/20251206`;
 
-// const fetchAvailableTheater = async () => {
-//   try {
-//     const browser = await puppeteer.launch();
-//     const page = await browser.newPage();
+function playAlertSound() {
+  player.play(path.join(process.cwd(), "air_raid_siren.mp3"), (err) => {
+    if (err) console.error("Error playing sound:", err);
+  });
+}
 
-//     await page.goto(inputURL);
-//     const content = await page.content();
+const sendMail = async ({ to, subject, html }) => {
+  try {
+    const transporter = nodemailer.createTransport({
+      host: "smtp.hostinger.com", // Hostinger SMTP server
+      port: 465, // SSL Port (587 for TLS)
+      secure: true, // true for 465, false for 587
+      auth: {
+        user: process.env.MAIL_USER, // full email address
+        pass: process.env.MAIL_PASS, // email password / SMTP password
+      },
+    });
 
-//     console.log(content);
-
-//     await browser.close();
-//   } catch (error) {
-//     throw new Error(`Unexpected Error:${error.message}`);
-//   }
-// };
+    const mailOptions = {
+      from: `"Check My Ticket" <${process.env.MAIL_USER}>`,
+      to,
+      subject,
+      html,
+    };
+    console.log(to);
+    const info = await transporter.sendMail(mailOptions);
+    console.log("Email sent: ", info.messageId);
+    return { success: true, info };
+  } catch (error) {
+    console.error("Mail Error:", error);
+    return { success: false, error };
+  }
+};
 
 const fetchAvailableTheater = async () => {
   try {
+    console.log(process.env.TO_EMAIL);
     const browser = await puppeteer.launch({
-      headless: false, // run with visible browser for debugging
+      headless: true, // run with visible browser for debugging
       args: [
         "--no-sandbox",
         "--disable-setuid-sandbox",
@@ -62,19 +90,32 @@ const fetchAvailableTheater = async () => {
     console.log(`HTML saved to ${filePath}`);
     // console.log(content);
     await browser.close();
+    fs.readFile("./scrapped.html", "utf8", (err, data) => {
+      if (err) throw err;
+      // console.log(data);
+      const regex =
+        /<span[^>]*class=["'][^"']*sc-1qdowf4-0 kVfEkA[^"']*["'][^>]*>(.*?)<\/span>/g;
+
+      const results = [...data.matchAll(regex)].map((m) => m[1].trim());
+      if (results.includes("Maharaja (Christie 4K, DOLBY ATMOS 64 CHANNEL)")) {
+        console.log(process.env.TO_EMAIL);
+
+        sendMail({
+          to: [process.env.TO_EMAIL],
+          subject: "Tickets Avaiable at Maharaja",
+          html: `<h2>Hello 👋</h2><p>Fast Fast Book Kro.</p>`,
+        });
+
+        // playAlertSound();
+      } else {
+        console.log("Keep Patience");
+      }
+    });
   } catch (error) {
     throw new Error(`Unexpected Error: ${error.message}`);
   }
 };
 
-fetchAvailableTheater();
-// puppeteer
-//   .launch()
-//   .then(function (browser) {
-//     return browser.newPage();
-//   })
-//   .then(function (page) {
-//     return page.goto(inputURL).then(function () {
-//       return page.content();
-//     });
-//   });
+const job = new cron("*/10 * * * *", fetchAvailableTheater);
+
+job.start();
